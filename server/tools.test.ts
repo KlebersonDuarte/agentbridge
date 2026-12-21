@@ -48,3 +48,21 @@ test.each([{}, {page:1,limit:20,total:3,pages:1,items:[]}, "x".repeat(262145)])(
     mock(data);
     await expect(listProfessionals({})).rejects.toThrow();
   });
+
+test.each(["\u001b[31mAna", "Ana\u202e", "Ana\nLuz"])("rejects unsafe directory text", async name => {
+  mock({page: 1, limit: 20, total: 1, pages: 1, items: [{id: 1, name, specialty: null}]});
+  await expect(listProfessionals({})).rejects.toThrow();
+});
+
+test("keeps query delimiters inside the search parameter", async () => {
+  const get = mock({page: 1, limit: 20, total: 0, pages: 0, items: []});
+  await listProfessionals({search: "Ana&limit=90"});
+  expect(get).toHaveBeenCalledWith("http://127.0.0.1:18761/professionals?page=1&limit=20&search=Ana%26limit%3D90",
+    expect.objectContaining({redirect: "error"}));
+});
+
+test("does not follow a redirect or return its contents", async () => {
+  const get = mock({detail: "private"}, 302);
+  await expect(listProfessionals({})).rejects.toThrow("contract_error");
+  expect(get).toHaveBeenCalledTimes(1);
+});
