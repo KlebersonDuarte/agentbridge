@@ -19,18 +19,18 @@ The model sees a narrow version of each tool schema. It selects a tool and propo
 
 ## Local setup
 
-Use Python 3.13, uv, Node 24, Docker Compose and Ollama with qwen2.5:7b-instruct already installed. The separate appointments-api checkout is required only to build its image if missing. The API contract was reviewed at 6c25cdc. Use a trusted local build. Keep ports 18761 and 11434 on loopback.
+Use Python 3.13, uv (available as python -m uv), Node 24, Docker Compose and Ollama with qwen2.5:7b-instruct already installed. The separate appointments-api checkout is required only to build its image if missing. The API contract was reviewed at 6c25cdc. Use a trusted local build. Keep ports 18761 and 11434 on loopback.
 
 ```powershell
-uv sync --locked
+python -m uv sync --locked
 npm ci --ignore-scripts
 npm run build
 ollama show qwen2.5:7b-instruct
 # Only if the appointments image is missing, from a sibling checkout
 docker build -t appointments-api-api:latest ../appointments-api
 docker compose up -d --wait
-uv run --locked python scripts/seed.py
-uv run --locked python -m agentbridge
+python -m uv run --locked python scripts/seed.py
+python -m uv run --locked python -m agentbridge
 ```
 
 Seed only the empty disposable service in this project. The seed script creates synthetic data through POST endpoints outside the agent and refuses a nonempty service. It assumes the dedicated local port belongs to this Compose project. The database uses tmpfs, so stopping the container discards it. The fixture is relative to the clinic date in America/Sao_Paulo and uses all seven working days for reproducibility. Recreate an expired demo only after saving evidence.
@@ -55,11 +55,11 @@ Supported periods include today, tomorrow, the day after tomorrow, yesterday, cu
 ```powershell
 npm run build
 npm test
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked python -m pytest -q
-uv run --locked python -m agentbridge.baseline
-uv run --locked python -m agentbridge.evaluate
+python -m uv run --locked ruff check .
+python -m uv run --locked ruff format --check .
+python -m uv run --locked python -m pytest -q
+python -m uv run --locked python -m agentbridge.baseline
+python -m uv run --locked python -m agentbridge.evaluate
 ```
 
 CI runs offline model doubles and a real MCP child against a temporary HTTP service. The last two commands require local Ollama. The evaluation also needs the fresh isolated fixture with Ana at ID 1. It checks exact tool arguments, sequence and rendered output in two orders. Inspect .local/evaluation.json for timings and model digest. Five cases repeated twice are a regression check, not a general accuracy estimate.
