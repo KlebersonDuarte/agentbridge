@@ -37,8 +37,6 @@ def validate(question):
 
 
 def period(q: str, today: date):
-    if "todas as datas" in q or "todo o periodo" in q:
-        return {"all_dates": True}
     relative = {
         "depois de amanha": (2, 2),
         "amanha": (1, 1),
@@ -47,13 +45,22 @@ def period(q: str, today: date):
         "semana passada": (-today.weekday() - 7, -today.weekday() - 1),
         "esta semana": (-today.weekday(), 6 - today.weekday()),
     }
-    if "este mes" in q or "esse mes" in q:
+    dates = re.findall(r"\b(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})\b", q)
+    keys = [key for key in relative if re.search(r"\b" + key + r"\b", q)]
+    if "depois de amanha" in keys:
+        keys.remove("amanha")
+    all_dates = "todas as datas" in q or "todo o periodo" in q
+    month = "este mes" in q or "esse mes" in q
+    if sum((all_dates, month, bool(dates), len(keys))) != 1:
+        raise Clarify("Qual é o período? Use uma data, um intervalo ou “todas as datas”.")
+    if all_dates:
+        return {"all_dates": True}
+    if month:
         start, end = (
             today.replace(day=1),
             today.replace(day=calendar.monthrange(today.year, today.month)[1]),
         )
     else:
-        dates = re.findall(r"\b(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})\b", q)
         if dates:
             try:
                 values = [
@@ -66,21 +73,18 @@ def period(q: str, today: date):
                 raise Clarify("Informe um intervalo válido em ordem crescente.")
             start, end = values[0], values[-1]
         else:
-            keys = [key for key in relative if re.search(r"\b" + key + r"\b", q)]
-            if "depois de amanha" in keys:
-                keys.remove("amanha")
-            if len(keys) != 1:
-                raise Clarify("Qual é o período? Use uma data, um intervalo ou “todas as datas”.")
             left, right = relative[keys[0]]
             start, end = today + timedelta(days=left), today + timedelta(days=right)
     return {"date_from": start.isoformat(), "date_to": end.isoformat()}
 
 
-def status(q, previous=None):
+def status(q):
+    if "cancelad" in q and ("concluid" in q or "finalizad" in q):
+        raise Clarify("Consulte uma situação por vez ou peça todos os status.")
     if "todos os status" in q or "todas as situacoes" in q:
         return "all"
     if "cancelad" in q:
         return "cancelled"
     if "concluid" in q or "finalizad" in q:
         return "completed"
-    return previous or "scheduled"
+    return "scheduled"

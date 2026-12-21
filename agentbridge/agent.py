@@ -156,7 +156,9 @@ class Agent:
             if not search:
                 raise Clarify("Qual é o nome do profissional?")
             return {"lookup": lookup, "filters": filters}
-        if not counting or re.search(r"\b(da|do|dra?|doutora?|tem|possui|com a|com o)\b", q):
+        if not counting or re.search(
+            r"\b(da|do|dra?|doutora?|tem|possui|com a|com o|profissional)\b", q
+        ):
             raise Clarify("Confirme o profissional e o período da consulta.")
         if args.get("status") != filters["status"]:
             raise Clarify("Confirme a situação dos agendamentos.")

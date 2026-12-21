@@ -125,3 +125,41 @@ def test_boundaries():
     assert period("semana passada", TODAY) == {"date_from": "2026-05-04", "date_to": "2026-05-10"}
     assert period("este mes", date(2024, 2, 2))["date_to"] == "2024-02-29"
     assert period("amanha", date(2026, 12, 31))["date_from"] == "2027-01-01"
+
+
+def test_pagination(agent):
+    agent.model.choose.return_value = (DIRECTORY, {})
+    agent.call.side_effect = [
+        Page(items=[ANA] * 20, page=1, pages=2, total=21, limit=20),
+        Page(items=[ANA], page=2, pages=2, total=21, limit=20),
+    ]
+    assert "1/2" in ask(agent, "Quais profissionais?")
+    assert "2/2" in ask(agent, "Próxima página")
+    assert agent.calls == [(DIRECTORY, {"page": 2})]
+
+
+def test_conflicting_dates_and_status(agent):
+    for q in [
+        "Quantas consultas hoje e 2026-05-15?",
+        "Quantas consultas canceladas e concluídas hoje?",
+    ]:
+        assert "Total:" not in ask(agent, q)
+    agent.call.assert_not_called()
+
+
+def test_limits(agent):
+    agent.calls = [(DIRECTORY, {"page": 1})]
+    with pytest.raises(ValueError):
+        asyncio.run(agent.execute(DIRECTORY, {"page": 1}))
+    agent.calls *= 3
+    with pytest.raises(ValueError):
+        asyncio.run(agent.execute(COUNT, {}))
+    agent.call.assert_not_called()
+
+
+def test_stale_selection(agent):
+    agent.model.choose.side_effect = [SEARCH, TOTAL]
+    agent.call.side_effect = [page(ANA), Evidence(total=1, filters={}), page()]
+    ask(agent, QUESTION)
+    assert "Não encontrei" in ask(agent, "E amanhã?")
+    assert len(agent.calls) == 1
