@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from agentbridge.agent import Agent
-from agentbridge.benchmark import expected, load_cases, score
+from agentbridge.benchmark import DATA, expected, load_cases, score
 from agentbridge.bridge import Evidence
 from agentbridge.model import COUNT, Ollama
 
@@ -17,7 +17,10 @@ ROWS = load_cases()
 def test_frozen_cases():
     assert len({row["case"] for row in ROWS}) == len(ROWS) == 48
     assert {row["split"] for row in ROWS} == {"dev", "holdout", "safety"}
-    for row in ROWS:
+    fresh = load_cases(DATA.with_name("followup.csv"))
+    assert len(fresh) == 12
+    assert len({row["case"] for row in ROWS + fresh}) == 60
+    for row in ROWS + fresh:
         assert None not in row and None not in row.values()
         calls, text = expected(row, DAY)
         assert score(row, DAY, text, calls) == "pass"
@@ -84,7 +87,9 @@ def test_missing_period_and_reset(monkeypatch, tmp_path):
     assert "período" in asyncio.run(agent.ask("qnts consultas marcadas tem?", DAY))
     agent.model.choose.assert_not_called()
     assert "Total: 3" in asyncio.run(agent.ask("hj", DAY))
-    agent.model.choose.assert_awaited_once_with("quantas consultas marcadas tem hoje")
+    agent.model.choose.assert_awaited_once()
+    assert agent.model.choose.await_args.args[0] == "quantas consultas marcadas tem"
+    assert "scheduled" in agent.model.choose.await_args.args[1]
     asyncio.run(agent.ask("Quantas consultas?", DAY))
     agent.reset()
     assert "Total:" not in asyncio.run(agent.ask("hj", DAY))
@@ -111,3 +116,19 @@ def test_never_broaden_scope(q):
     agent.model.choose.return_value = (COUNT, {"status": "scheduled"})
     asyncio.run(agent.ask(q, DAY))
     agent.call.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("question", "filtered"),
+    [
+        ("Quantas consultas de 22/12/2026 a 2026-12-23?", "Quantas consultas?"),
+        ("Quantos agendamentos em todas as datas?", "Quantos agendamentos?"),
+        ("Consultas de Ana Luz depois de amanhã?", "Consultas de Ana Luz?"),
+        ("Quantas consultas concluídas ontem?", "Quantas consultas concluídas?"),
+        ("Consultas em todo o período em todos os status?", "Consultas em todos os status?"),
+    ],
+)
+def test_only_host_owns_dates(question, filtered):
+    from agentbridge.policy import without_period
+
+    assert without_period(question) == filtered

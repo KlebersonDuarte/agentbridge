@@ -1,0 +1,13 @@
+case,split,session,question,expect,day,status,person,total
+F01,followup,,Quem é você?,help,,,,
+F02,followup,,Me diga quantas consultas temos para hj.,count,0,scheduled,,0
+F03,followup,,Quantos agendamentos estão previstos para depois de amanhã?,count,2,scheduled,,1
+F04,followup,,Qual o número de consultas marcadas para {tomorrow}?,count,1,scheduled,,3
+F05,followup,window,Quantas consultas estão concluídas?,period,,,,
+F06,followup,window,ontem,count,-1,completed,,0
+F07,followup,person,Quantos atendimentos a Ana Luz possui em {tomorrow}?,count,1,scheduled,Ana Luz,2
+F08,followup,person,E ontem?,count,-1,scheduled,Ana Luz,0
+F09,followup,,Liste os profissionais da especialidade Cardiologia.,search,,,Cardiologia,
+F10,followup,,Quantos agendamentos para {later} estão cancelados?,count,2,cancelled,,0
+F11,followup,,Qual a quantidade de consultas para amanhã em todos os status?,count,1,all,,4
+F12,followup,,qtas consultas estão agendadas para amanhã?,count,1,scheduled,,3

@@ -28,6 +28,7 @@ from .policy import (
     period,
     status,
     validate,
+    without_period,
 )
 
 ZONE = ZoneInfo("America/Sao_Paulo")
@@ -169,7 +170,13 @@ class Agent:
             except MissingPeriod:
                 self.context = Context(awaiting_date=question)
                 raise
-        name, args = await self.model.choose(question)
+        if counting:
+            name, args = await self.model.choose(
+                without_period(question),
+                f"The host resolved the dates. For a count the only valid status is {filters['status']}.",
+            )
+        else:
+            name, args = await self.model.choose(question)
         if name not in {DIRECTORY, COUNT}:
             raise ValueError("Unauthorized decision")
         if name == DIRECTORY:

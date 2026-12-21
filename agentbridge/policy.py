@@ -37,20 +37,26 @@ def normalize(question):
     return re.sub(r"\b\w+\b", lambda m: ALIASES.get(m[0].lower(), m[0]), question.strip())
 
 
+DATE_TOKEN = r"(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})"
+WINDOW = (
+    rf"(?:depois de amanh[ãa]|amanh[ãa]|hoje|ontem|esta semana|este m[eê]s|esse m[eê]s|"
+    rf"semana passada|todas as datas|todo o per[ií]odo|{DATE_TOKEN}(?: a {DATE_TOKEN})?)"
+)
+
+
 def date_reply(q):
-    date_token = r"(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})"
-    return bool(
-        re.fullmatch(
-            rf"(?:e )?(?:para |pra |em )?(?:depois de amanha|amanha|hoje|ontem|esta semana|"
-            rf"este mes|esse mes|semana passada|todas as datas|todo o periodo|{date_token}(?: a {date_token})?)[?.! ]*",
-            q,
-        )
-    )
+    return bool(re.fullmatch(rf"(?:e )?(?:para |pra |em )?{WINDOW}[?.! ]*", q))
+
+
+def without_period(question):
+    """The host has already bound the window. Keep date arguments out of tool selection."""
+    stripped = re.sub(rf"\b(?:(?:para|pra|em|de) )?{WINDOW}\b", "", question, flags=re.IGNORECASE)
+    return re.sub(r"\s+([?.!])", r"\1", " ".join(stripped.split()))
 
 
 def global_scope(q):
     """Reject residual names and qualifiers when the model proposes a global count."""
-    remaining = re.sub(r"\b(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})\b", "", q)
+    remaining = re.sub(rf"\b{DATE_TOKEN}\b", "", q)
     remaining = re.sub(
         r"\b(?:a|o|as|os|e|de|em|na|no|para|pra|entre|ate|ao|todo|todas|todos|qual|quantos?|quantas?|"
         r"total|numero|quantidade|conte|contar|me|diga|mostre|por|favor|ha|havia|tem|temos|existe|existem|estao|foram|"
@@ -92,7 +98,7 @@ def period(q: str, today: date):
         "semana passada": (-today.weekday() - 7, -today.weekday() - 1),
         "esta semana": (-today.weekday(), 6 - today.weekday()),
     }
-    dates = re.findall(r"\b(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})\b", q)
+    dates = re.findall(rf"\b{DATE_TOKEN}\b", q)
     keys = [key for key in relative if re.search(r"\b" + key + r"\b", q)]
     if "depois de amanha" in keys:
         keys.remove("amanha")

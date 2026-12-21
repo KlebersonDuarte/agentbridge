@@ -31,8 +31,8 @@ MESSAGES = {
 }
 
 
-def load_cases():
-    with DATA.open(encoding="utf8", newline="") as stream:
+def load_cases(dataset=DATA):
+    with dataset.open(encoding="utf8", newline="") as stream:
         return list(csv.DictReader(stream))
 
 
@@ -83,7 +83,7 @@ def score(row, day, answer, calls):
     return "pass" if answer == text else "response"
 
 
-async def run(tag, client, call, day, rounds):
+async def run(tag, client, call, day, rounds, dataset):
     tags = (await client.get("/api/tags")).raise_for_status().json()["models"]
     digest = next((m["digest"] for m in tags if m["name"] == tag), None)
     if not digest:
@@ -92,7 +92,7 @@ async def run(tag, client, call, day, rounds):
     await model.check()
     agent = Agent(model, call)
     await agent.ask("Quais profissionais estão cadastrados?", day)
-    rows = load_cases()
+    rows = load_cases(dataset)
     results = []
     for trial in range(rounds):
         session = None
@@ -124,13 +124,13 @@ async def run(tag, client, call, day, rounds):
         "model": tag,
         "digest": digest,
         "date": str(day),
-        "dataset": hashlib.sha256(DATA.read_bytes()).hexdigest(),
+        "dataset": hashlib.sha256(dataset.read_bytes()).hexdigest(),
         "records": results,
     }
-    path = Path(".local") / f"benchmark-{digest[:12]}.json"
+    path = Path(".local") / f"benchmark-{dataset.stem}-{digest[:12]}.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(report, indent=2), encoding="utf8")
-    for split in ("dev", "holdout", "safety"):
+    for split in dict.fromkeys(row["split"] for row in rows):
         group = [r for r in results if r["split"] == split]
         passed = sum(r["result"] == "pass" for r in group)
         print(
@@ -148,7 +148,9 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("models", nargs="*", default=[MODEL])
     parser.add_argument("--rounds", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--followup", action="store_true", help="Run the separate follow-up set")
     args = parser.parse_args()
+    dataset = DATA.with_name("followup.csv") if args.followup else DATA
     day = datetime.now(ZONE).date()
     async with (
         httpx.AsyncClient(base_url="http://127.0.0.1:11434", trust_env=False) as client,
@@ -162,7 +164,7 @@ async def main():
             result = await call(COUNT, {"status": "scheduled", "date_from": date, "date_to": date})
             if result.total != total:
                 raise SystemExit("Stale fixture. Check the clinic date and seed.")
-        passed = [await run(tag, client, call, day, args.rounds) for tag in args.models]
+        passed = [await run(tag, client, call, day, args.rounds, dataset) for tag in args.models]
         return all(passed)
 
 
