@@ -21,12 +21,16 @@ class Count(BaseModel):
 
 
 class Ollama:
-    def __init__(self, client: httpx.AsyncClient):
+    def __init__(self, client: httpx.AsyncClient, model: str = MODEL):
         self.client = client
+        self.model = model
+        self.thinking = False
 
     async def check(self):
-        info = await self.client.post("/api/show", json={"model": MODEL}, timeout=8)
-        if "tools" not in info.raise_for_status().json()["capabilities"]:
+        info = await self.client.post("/api/show", json={"model": self.model}, timeout=8)
+        capabilities = info.raise_for_status().json()["capabilities"]
+        self.thinking = "thinking" in capabilities
+        if "tools" not in capabilities:
             raise RuntimeError("Missing tool support")
 
     async def choose(self, question: str, context: str = ""):
@@ -46,12 +50,14 @@ class Ollama:
             "Select exactly one tool. For a named person ALWAYS call list_professionals first "
             "with only the person's name, without titles. If already resolved call count_appointments. "
             "Never invent a name. Canceladas means cancelled, concluídas means completed. "
+            "Todos os status or todas as situações means all. For a specialty search use the specialty only. "
             "For unsupported requests do not call tools. " + context
         )
         response = await self.client.post(
             "/api/chat",
             json={
-                "model": MODEL,
+                "model": self.model,
+                **({"think": False} if self.thinking else {}),
                 "stream": False,
                 "options": {"temperature": 0, "num_predict": 128},
                 "messages": [

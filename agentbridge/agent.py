@@ -18,7 +18,18 @@ from mcp.shared.exceptions import McpError
 
 from .bridge import Page, Person, ToolFailure
 from .model import COUNT, DIRECTORY
-from .policy import Clarify, fold, period, status, validate
+from .policy import (
+    Clarify,
+    MissingPeriod,
+    date_reply,
+    fold,
+    global_scope,
+    normalize,
+    period,
+    status,
+    validate,
+    without_period,
+)
 
 ZONE = ZoneInfo("America/Sao_Paulo")
 LABELS = {
@@ -31,6 +42,7 @@ LABELS = {
 
 @dataclass
 class Context:
+    awaiting_date: str | None = None
     person: Person | None = None
     filters: dict | None = None
     directory: dict | None = None
@@ -112,7 +124,23 @@ class Agent:
         old = self.context
         pending, self.pending = self.pending, None
         self.context = Context()
-        q = validate(question)
+        validate(question)
+        question = normalize(question)
+        q = fold(question)
+        if q.rstrip("?.! ") in {
+            "quem e voce",
+            "quem e tu",
+            "quem voce e",
+            "quem e vc",
+            "ajuda",
+            "o que voce faz",
+        }:
+            raise Clarify(
+                "Sou o AgentBridge. Posso listar profissionais e contar agendamentos. Exemplo: quantas consultas temos hoje?"
+            )
+        if old.awaiting_date and date_reply(q):
+            question = old.awaiting_date.rstrip("?.! ") + " " + question
+            q = validate(question)
         if pending and q.isdecimal() and len(q) < 4:
             people, filters = pending
             if not 1 <= int(q) <= len(people):
@@ -121,12 +149,7 @@ class Agent:
             return {"lookup": {"search": person.name}, "person": person, "filters": filters}
         if q.rstrip("?.") in {"proxima pagina", "mais", "seguinte"} and old.directory:
             return {"lookup": {**old.directory, "page": old.directory.get("page", 1) + 1}}
-        follow = bool(
-            re.match(
-                r"^e (depois de amanha|amanha|hoje|ontem|esta semana|este mes|semana passada)[?.! ]*$",
-                q,
-            )
-        )
+        follow = date_reply(q)
         if follow:
             if not old.filters:
                 raise Clarify("Qual consulta você quer fazer?")
@@ -137,13 +160,23 @@ class Agent:
                     "lookup": {"search": old.person.name},
                     "person": old.person,
                 }
-            question = f"Quantos agendamentos {LABELS[filters['status']]}? {question}"
+            question = f"Quantas consultas {LABELS[filters['status']]}? {question}"
         counting = bool(re.search(r"agendamento|consultas?|atendimento|marcacoes", q)) or follow
         if not counting and not re.search(r"profission|cadastrad|especialidade|medic|doutor", q):
             raise Clarify("Posso consultar profissionais ou contar agendamentos.")
         if counting and not follow:
-            filters = {**period(q, s["today"]), "status": status(q)}
-        name, args = await self.model.choose(question)
+            try:
+                filters = {**period(q, s["today"]), "status": status(q)}
+            except MissingPeriod:
+                self.context = Context(awaiting_date=question)
+                raise
+        if counting:
+            name, args = await self.model.choose(
+                without_period(question),
+                f"The host resolved the dates. For a count the only valid status is {filters['status']}.",
+            )
+        else:
+            name, args = await self.model.choose(question)
         if name not in {DIRECTORY, COUNT}:
             raise ValueError("Unauthorized decision")
         if name == DIRECTORY:
@@ -156,9 +189,7 @@ class Agent:
             if not search:
                 raise Clarify("Qual é o nome do profissional?")
             return {"lookup": lookup, "filters": filters}
-        if not counting or re.search(
-            r"\b(da|do|dra?|doutora?|tem|possui|com a|com o|profissional)\b", q
-        ):
+        if not counting or not global_scope(q):
             raise Clarify("Confirme o profissional e o período da consulta.")
         if args.get("status") != filters["status"]:
             raise Clarify("Confirme a situação dos agendamentos.")
@@ -219,9 +250,9 @@ class Agent:
                         {"question": question, "today": today or datetime.now(ZONE).date()}
                     )
             self.context = Context(
-                result.get("person"),
-                result.get("filters"),
-                result.get("lookup") if "page" in result else None,
+                person=result.get("person"),
+                filters=result.get("filters"),
+                directory=result.get("lookup") if "page" in result else None,
             )
             return result["answer"]
         except Clarify as error:

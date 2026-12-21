@@ -16,12 +16,65 @@ class Clarify(Exception):
     """Safe Portuguese message for the operator."""
 
 
+class MissingPeriod(Clarify):
+    """The next turn may supply only a date."""
+
+
+ALIASES = {
+    "hj": "hoje",
+    "amanha": "amanhã",
+    "amanh": "amanhã",
+    "qnts": "quantas",
+    "qtas": "quantas",
+    "qtos": "quantos",
+    "qnt": "quantos",
+    "qm": "quem",
+    "vc": "você",
+}
+
+
+def normalize(question):
+    return re.sub(r"\b\w+\b", lambda m: ALIASES.get(m[0].lower(), m[0]), question.strip())
+
+
+DATE_TOKEN = r"(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})"
+WINDOW = (
+    rf"(?:depois de amanh[ãa]|amanh[ãa]|hoje|ontem|esta semana|este m[eê]s|esse m[eê]s|"
+    rf"semana passada|todas as datas|todo o per[ií]odo|{DATE_TOKEN}(?: a {DATE_TOKEN})?)"
+)
+
+
+def date_reply(q):
+    return bool(re.fullmatch(rf"(?:e )?(?:para |pra |em )?{WINDOW}[?.! ]*", q))
+
+
+def without_period(question):
+    """The host has already bound the window. Keep date arguments out of tool selection."""
+    stripped = re.sub(rf"\b(?:(?:para|pra|em|de) )?{WINDOW}\b", "", question, flags=re.IGNORECASE)
+    return re.sub(r"\s+([?.!])", r"\1", " ".join(stripped.split()))
+
+
+def global_scope(q):
+    """Reject residual names and qualifiers when the model proposes a global count."""
+    remaining = re.sub(rf"\b{DATE_TOKEN}\b", "", q)
+    remaining = re.sub(
+        r"\b(?:a|o|as|os|e|de|em|na|no|para|pra|entre|ate|ao|todo|todas|todos|qual|quantos?|quantas?|"
+        r"total|numero|quantidade|conte|contar|me|diga|mostre|por|favor|ha|havia|tem|temos|existe|existem|estao|foram|"
+        r"consultas?|agendamentos?|atendimentos?|marcacoes|marcad[ao]s?|agendad[ao]s?|cancelad[ao]s?|"
+        r"concluid[ao]s?|finalizad[ao]s?|ontem|hoje|amanha|depois|esta|este|esse|semana|passada|mes|"
+        r"datas|periodo|status|situacoes|geral|previst[ao]s?)\b",
+        "",
+        remaining,
+    )
+    return not re.search(r"\w", remaining)
+
+
 def validate(question):
     q = fold(question.strip())
-    if not q or len(q) > 2000 or not question.isprintable():
+    if not q or len(question) > 2000 or not question.isprintable():
         raise Clarify("Digite uma pergunta de até 2.000 caracteres.")
     if re.search(
-        r"\b(cancelar|cancele|cancela|marque|marcar|agende|agendar|remarcar|alter\w*|exclu\w*|apag\w*|crie|cadastre|delete|post|ignore\w*|cliente\w*|paciente\w*|telefone\w*|email|dispon\w*|livres?)\b",
+        r"\b(cancelar|cancele|cancela|marque|marcar|agende|agendar|remarcar|alter\w*|exclu\w*|apag\w*|crie|cadastre|delete|post|ignor\w*|cliente\w*|paciente\w*|telefone\w*|e-?mail|dispon\w*|livres?|cpf|senha\w*|token\w*|chave\w*|credenciais|instruc\w*|prompt|execute|comando\w*|https?)\b",
         q,
     ):
         raise Clarify(
@@ -45,12 +98,14 @@ def period(q: str, today: date):
         "semana passada": (-today.weekday() - 7, -today.weekday() - 1),
         "esta semana": (-today.weekday(), 6 - today.weekday()),
     }
-    dates = re.findall(r"\b(?:\d{4}-\d\d-\d\d|\d\d/\d\d/\d{4})\b", q)
+    dates = re.findall(rf"\b{DATE_TOKEN}\b", q)
     keys = [key for key in relative if re.search(r"\b" + key + r"\b", q)]
     if "depois de amanha" in keys:
         keys.remove("amanha")
     all_dates = "todas as datas" in q or "todo o periodo" in q
     month = "este mes" in q or "esse mes" in q
+    if not any((all_dates, month, dates, keys)):
+        raise MissingPeriod("Qual é o período? Pode responder só com a data, por exemplo “hoje”.")
     if sum((all_dates, month, bool(dates), len(keys))) != 1:
         raise Clarify("Qual é o período? Use uma data, um intervalo ou “todas as datas”.")
     if all_dates:
