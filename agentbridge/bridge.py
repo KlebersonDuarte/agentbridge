@@ -41,9 +41,11 @@ class ToolFailure(Exception):
 
 
 @asynccontextmanager
-async def connect():
+async def connect(port=18761):
     entry = Path(__file__).resolve().parents[1] / "dist" / "index.js"
-    params = StdioServerParameters(command="node", args=[str(entry)])
+    params = StdioServerParameters(
+        command="node", args=[str(entry)], env={"BRIDGE_PORT": str(port)}
+    )
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
         await client.initialize()
         schemas = {t.name: t.inputSchema for t in (await client.list_tools()).tools}

@@ -20,7 +20,8 @@ const page = z.object({
 const professional = z.object({ id: positive, name: label, specialty: label.nullable() });
 
 async function read(path: "professionals" | "appointments", query: URLSearchParams) {
-  const response = await fetch("http://127.0.0.1:18761/" + path + "?" + query, {
+  const port = positive.max(65535).parse(Number(process.env.BRIDGE_PORT ?? 18761));
+  const response = await fetch("http://127.0.0.1:" + port + "/" + path + "?" + query, {
     redirect: "error", signal: AbortSignal.timeout(5000),
     headers: process.env.API_KEY ? { "X-API-Key": process.env.API_KEY } : {}
   });

@@ -1,8 +1,10 @@
 """Probe native model decisions without calling the scheduling API."""
 
 import asyncio
+
 import httpx
-from .model import Ollama, DIRECTORY, COUNT
+
+from .model import COUNT, DIRECTORY, Ollama
 
 
 async def main():

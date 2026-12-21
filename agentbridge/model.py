@@ -1,8 +1,9 @@
 """Local model boundary. Never send API payloads or credentials to the model."""
 
+from typing import Literal
+
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Literal
 
 MODEL = "qwen2.5:7b-instruct"
 DIRECTORY = "list_professionals"
