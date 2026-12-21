@@ -1,0 +1,11 @@
+services:
+  appointments:
+    image: appointments-api-api:latest
+    pull_policy: never
+    environment:
+      BUSINESS_TIMEZONE: America/Sao_Paulo
+      DATABASE_URL: sqlite:////tmp/agentbridge.db
+    tmpfs:
+      - /tmp:mode=1777
+    ports:
+      - "127.0.0.1:18761:8000"

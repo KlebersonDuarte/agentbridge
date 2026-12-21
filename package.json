@@ -1,0 +1,11 @@
+{
+  "name": "agentbridge-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run server/"
+  },
+  "dependencies": {"@modelcontextprotocol/sdk": "^1.24.0", "zod": "^4.1.0"},
+  "devDependencies": {"@types/node": "^24.0.0", "typescript": "^5.9.0", "vitest": "^4.0.0"}
+}

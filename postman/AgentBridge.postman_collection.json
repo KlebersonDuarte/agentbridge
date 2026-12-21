@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "AgentBridge synthetic API checks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:18761"
+    }
+  ],
+  "item": [
+    {
+      "name": "Directory",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/professionals?limit=20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Fixture total\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().total).to.eql(2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scheduled across all dates",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/appointments?limit=1&status=scheduled"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Fixture total\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().total).to.eql(4);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancelled across all dates",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/appointments?limit=1&status=cancelled"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Fixture total\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().total).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
