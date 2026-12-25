@@ -93,3 +93,7 @@ python -m uv run --locked python -m agentbridge.benchmark qwen2.5:7b-instruct ll
 The runner checks the fixture, warms up each model and runs two passes. Use --rounds 1 for a quick check. Each report in .local/benchmark-*.json is replaced on the next run for that digest. Reports include the dataset hash, model digest, timing, tool names and first mismatch category. A nonzero exit means at least one mismatch or a setup error. Review failures even if the agent correctly declined to guess. A missed tool call, including a rejected model proposal, is scored as a sequence failure. CI uses local doubles and never downloads models.
 
 [Read the model comparison and tuning decision](evaluation/RESULTS.md). All examples are synthetic. The checks do not establish production security or unrestricted language coverage.
+
+## License
+
+The code is available under the [Apache License 2.0](LICENSE). You may use, change and share it, as long as you keep the license and the [credit to the author](NOTICE). The Qwen2.5 model that Ollama downloads is not part of this repository and keeps its own license.
